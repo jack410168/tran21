@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3.5雙語同聽＋Google粵譯</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#12151c;color:#e8ecf3;font-family:-apple-system,"PingFang HK","Noto Sans TC",sans-serif;overflow-x:hidden}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+
+#topbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;background:#090b10;border-bottom:1px solid #1f2533}
+#topbar button{background:#1f2736;color:#d6deee;border:1px solid #2e384d;border-radius:8px;padding:7px 9px;font-size:22px;font-weight:700;white-space:nowrap}
+#topbar button.okbtn{border-color:#266d48;color:#7dffb2}
+#topbar button.onbtn{background:#1d4d38;border-color:#3ddc84;color:#9dffb8}
+#topbar .sp{flex:1}
+
+#apiPanel{display:none;flex-direction:column;gap:8px;padding:10px;background:#0e1118;border-bottom:1px solid #232a3a}
+#apiPanel.open{display:flex}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#apiPanel select,#apiPanel input{min-width:0;background:#1d222d;border:1px solid #2c3342;color:#e8ecf3;border-radius:8px;padding:8px;font-size:22px}
+#apiPanel input#key{flex:1;min-width:160px}
+#apiPanel input.mInp{flex:1;min-width:160px}
+#apiPanel button{background:#2b6cff;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:22px;font-weight:700;white-space:nowrap}
+.mlbl{font-size:21px;color:#8a93a6;white-space:nowrap}
+
+.half{flex:1;min-height:0;display:flex;flex-direction:column}
+.hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:6px 10px;font-size:24px;font-weight:700;gap:6px}
+#topH .hdr{background:#16345f}
+#botH .hdr{background:#5a2a16}
+.badge{font-size:20px;font-weight:600;padding:2px 8px;border-radius:10px;background:rgba(0,0,0,.42);color:#cfe2ff;white-space:nowrap}
+
+.body{flex:1;overflow-y:auto;padding:8px 10px;font-size:32px;line-height:1.4}
+.card{background:#1b202b;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.card.both{border-left:5px solid #f5b041}
+.en{color:#9fd0ff;font-size:36px;font-weight:700;line-height:1.35;word-break:break-word}
+.zh{color:#ffe08a;font-size:36px;font-weight:700;line-height:1.35;word-break:break-word}
+.lbl{font-size:22px;color:#8a93a6;margin:6px 0 3px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.rep{background:#223a2c;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.rep:active{opacity:.75}
+.rep b{color:#9dffb8;font-weight:700;display:block;font-size:32px;line-height:1.35}
+.rep small{display:block;color:#c5d1c7;margin-top:4px;font-size:26px;line-height:1.35}
+.hist{font-size:24px;color:#b8c0d0;border-top:1px solid #2c3342;padding:8px 0;line-height:1.4}
+.hist span{color:#8b96ad}
+.msg{color:#8a93a6;font-size:28px;line-height:1.45}
+.err{color:#ff7b7b;word-break:break-all;margin-bottom:8px;font-size:24px}
+.ok{color:#7bffb2;word-break:break-all;margin-bottom:8px;font-size:24px}
+
+/* 中間 4 秒雙語錄音控制區 */
+#mid{display:flex;flex-direction:column;gap:7px;padding:8px 10px;background:#090b10;border-top:2px solid #000;border-bottom:2px solid #000}
+.statusRow{display:flex;align-items:center;gap:8px;font-size:22px;min-height:30px}
+.dot{width:14px;height:14px;border-radius:50%;background:#555;flex-shrink:0}
+.dot.listen{background:#3ddc84;animation:b 1.1s infinite}
+.dot.voice{background:#ff3b3b;animation:b .45s infinite}
+@keyframes b{50%{opacity:.25}}
+#stTxt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dbe4f5;font-weight:700}
+.volMeter{width:66px;height:12px;background:#1d222d;border-radius:6px;overflow:hidden;flex-shrink:0}
+.volMeter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc84,#ffd23f,#ff5a5a);transition:width 40ms linear}
+
+.cycleBar{width:100%;height:7px;background:#1a202c;border-radius:4px;overflow:hidden}
+.cycleBar i{display:block;height:100%;width:0%;background:#3ddc84;transition:width 60ms linear,background .15s}
+.cycleBar i.rec{background:#ff4d4d}
+
+.ctrlRow{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+#toggleRec{border:0;border-radius:22px;padding:10px 18px;font-size:23px;font-weight:700;color:#fff;background:#d9822b;white-space:nowrap;cursor:pointer}
+#toggleRec.paused{background:#2bb673}
+.sensWrap{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:22px;color:#b8c0d0;font-weight:700}
+.sensWrap input{width:96px;height:24px;accent-color:#3ddc84}
+
+#ov{position:fixed;inset:0;background:rgba(9,11,16,.88);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+#ov button{font-size:32px;font-weight:700;padding:22px 30px;border:0;border-radius:16px;background:#2b6cff;color:#fff;box-shadow:0 8px 28px rgba(43,108,255,.45)}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <button id="toggleApi">⚙️ API</button>
+  <button id="autoSpeakBtn">🔇 讀英:關</button>
+  <span class="sp"></span>
+  <button id="clrBtn">🗑 清除</button>
+</div>
+
+<div id="apiPanel">
+  <div class="row">
+    <select id="mode">
+      <option value="sa">服務帳戶JSON</option>
+      <option value="vertex">Cloud抵免Key</option>
+      <option value="aistudio">AI Studio</option>
+    </select>
+    <input id="key" type="password" placeholder="按「匯入JSON」或貼 Key">
+    <button id="impBtn" style="background:#8a5cff">📂 匯入JSON</button>
+    <input id="jsonFile" type="file" accept=".json,application/json,text/plain" style="display:none">
+  </div>
+  <div class="row">
+    <span class="mlbl">主力:</span>
+    <input id="mod1" class="mInp" type="text" placeholder="gemini-3.5-flash-lite">
+    <span class="mlbl">備援:</span>
+    <input id="mod2" class="mInp" type="text" placeholder="gemini-3.1-flash-lite">
+  </div>
+  <div class="row">
+    <span class="mlbl">節點:</span>
+    <select id="regionSel">
+      <option value="global">global（全模型）</option>
+      <option value="asia-east1">asia-east1（台灣）</option>
+    </select>
+    <button id="saveApi">儲存</button>
+    <button id="testApi" style="background:#2bb673">測試連線</button>
+  </div>
+</div>
+
+<!-- 上面：英文區 -->
+<div class="half" id="topH">
+  <div class="hdr">
+    <span>🇬🇧 英文區（3.5 聽譯）</span>
+    <span class="badge" id="badgeT">等待英文</span>
+  </div>
+  <div class="body" id="topB"><div class="msg">3.5 一齊錄音中，聽到英文會譯廣東話並出 3 句建議回應…</div></div>
+</div>
+
+<!-- 中間：4秒雙語錄音控制列 -->
+<div id="mid">
+  <div class="statusRow">
+    <div class="dot" id="dot"></div>
+    <span id="stTxt">點螢幕開始 3.5 雙語錄音…</span>
+    <div class="volMeter"><i id="volBar"></i></div>
+  </div>
+  <div class="cycleBar"><i id="cycBar"></i></div>
+  <div class="ctrlRow">
+    <button id="toggleRec">⏸ 暫停</button>
+    <label class="sensWrap">靈敏 <input id="sens" type="range" min="1" max="10" step="1"><span id="sensVal">8</span></label>
+  </div>
+</div>
+
+<!-- 下面：中文區 -->
+<div class="half" id="botH">
+  <div class="hdr">
+    <span>🇭🇰 中文區（Google 翻譯）</span>
+    <span class="badge" id="badgeB">等待廣東話</span>
+  </div>
+  <div class="body" id="botB"><div class="msg">3.5 收到廣東話後，直接用新版 Google Translate 譯成英文…</div></div>
+</div>
+
+<div id="ov"><button id="goBtn">🎙 點一下開始 3.5 雙語錄音</button></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const keyEl=$('key'), modeEl=$('mode'), mod1El=$('mod1'), mod2El=$('mod2'), regEl=$('regionSel'), sensEl=$('sens');
+
+modeEl.value=localStorage.getItem('gmode')||'sa';
+keyEl.value=localStorage.getItem('gkey')||'';
+mod1El.value=localStorage.getItem('gmod1_v2')||'gemini-3.5-flash-lite';
+mod2El.value=localStorage.getItem('gmod2_v2')||'gemini-3.1-flash-lite';
+regEl.value=localStorage.getItem('gregion')||'global';
+sensEl.value=localStorage.getItem('gsens')||'8';
+$('sensVal').textContent=sensEl.value;
+
+let autoSpeak=localStorage.getItem('gautospeak')==='1';
+let paused=false;
+
+function syncTopUI(){
+  const hasKey=!!keyEl.value.trim();
+  $('toggleApi').textContent=hasKey?'⚙️ API✓':'⚙️ API';
+  $('toggleApi').classList.toggle('okbtn',hasKey);$('autoSpeakBtn').textContent=autoSpeak?'🔊 讀英:開':'🔇 讀英:關';
+  $('autoSpeakBtn').classList.toggle('onbtn',autoSpeak);
+}
+syncTopUI();
+
+$('toggleApi').onclick=()=>$('apiPanel').classList.toggle('open');$('autoSpeakBtn').onclick=()=>{
+  autoSpeak=!autoSpeak;
+  localStorage.setItem('gautospeak',autoSpeak?'1':'0');
+  syncTopUI();
+};
+sensEl.oninput=()=>{$('sensVal').textContent=sensEl.value;localStorage.setItem('gsens',sensEl.value);};
+
+$('clrBtn').onclick=()=>{$('topB').innerHTML='<div class="msg">已清除紀錄</div>';
+  $('botB').innerHTML='<div class="msg">已清除紀錄</div>';
+  $('badgeT').textContent='等待英文';
+  $('badgeB').textContent='等待廣東話';
+  hist.length=0;
+};
+
+/* --- API 與 OAuth --- */
+let cachedToken='', cachedExp=0, cachedEmail='';
+modeEl.onchange=()=>{localStorage.setItem('gmode',modeEl.value);cachedToken='';cachedExp=0;};
+regEl.onchange=()=>{localStorage.setItem('gregion',regEl.value);};
+$('impBtn').onclick=()=>$('jsonFile').click();$('jsonFile').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];
+  e.target.value='';
+  if(!f)return;
+  try{
+    const txt=(await f.text()).replace(/^\uFEFF/,'').trim();
+    const sa=parseSA(txt);
+    const compact=JSON.stringify(sa);
+    modeEl.value='sa';keyEl.value=compact;
+    localStorage.setItem('gmode','sa');localStorage.setItem('gkey',compact);
+    cachedToken='';cachedExp=0;syncTopUI();
+    showMsg('T','✅ 已匯入：'+sa.client_email,true);
+    $('testApi').click();
+  }catch(err){showMsg('T','❌ 匯入失敗：'+err.message,false)}
+};
+
+$('saveApi').onclick=()=>{
+  localStorage.setItem('gmode',modeEl.value);
+  localStorage.setItem('gkey',keyEl.value.trim());
+  localStorage.setItem('gmod1_v2',mod1El.value.trim()||'gemini-3.5-flash-lite');
+  localStorage.setItem('gmod2_v2',mod2El.value.trim()||'gemini-3.1-flash-lite');
+  localStorage.setItem('gregion',regEl.value);
+  cachedToken='';cachedExp=0;keyEl.blur();syncTopUI();
+  showMsg('T','✅ 已儲存設定',true);
+};
+
+const b64u=buf=>{
+  let s='',u=new Uint8Array(buf);
+  for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);
+  return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+};
+const strB64u=s=>b64u(new TextEncoder().encode(s));
+
+function parseSA(rawJson){
+  const clean=String(rawJson||'').replace(/^\uFEFF/,'').trim();
+  if(/^(AQ\.|AIza)/.test(clean))throw new Error('框內係 API Key（非 JSON），請按「📂 匯入JSON」或轉模式');
+  const s=clean.indexOf('{'), e=clean.lastIndexOf('}');
+  const body=(s>=0&&e>s)?clean.slice(s,e+1).replace(/[“”]/g,'"'):clean;
+  let sa;
+  try{sa=JSON.parse(body)}catch(_){throw new Error('JSON 格式無效')}
+  if(!sa.client_email||!sa.private_key)throw new Error('JSON 缺少 client_email 或 private_key');
+  return sa;
+}
+
+async function getAccessToken(rawJson){
+  const sa=parseSA(rawJson);
+  const now=Math.floor(Date.now()/1000);
+  if(cachedToken&&cachedEmail===sa.client_email&&now<cachedExp-120){
+    return {token:cachedToken,project:sa.project_id};
+  }
+  const pem=sa.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s+/g,'');
+  const bin=atob(pem),der=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)der[i]=bin.charCodeAt(i);
+  const cryptoKey=await crypto.subtle.importKey('pkcs8',der.buffer,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+  const hdr=strB64u(JSON.stringify({alg:'RS256',typ:'JWT'}));
+  const pay=strB64u(JSON.stringify({
+    iss:sa.client_email,sub:sa.client_email,
+    aud:sa.token_uri||'https://oauth2.googleapis.com/token',
+    iat:now,exp:now+3600,scope:'https://www.googleapis.com/auth/cloud-platform'
+  }));
+  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',cryptoKey,new TextEncoder().encode(hdr+'.'+pay));
+  const jwt=hdr+'.'+pay+'.'+b64u(sig);
+  const r=await fetch(sa.token_uri||'https://oauth2.googleapis.com/token',{
+    method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion='+encodeURIComponent(jwt)
+  });
+  const j=await r.json();
+  if(!r.ok)throw new Error('OAuth 失敗：'+(j.error_description||j.error||r.status));
+  cachedToken=j.access_token;cachedExp=now+(j.expires_in||3600);cachedEmail=sa.client_email;
+  return {token:cachedToken,project:sa.project_id};
+}
+
+function getThinkingConfig(model){
+  const m=(model||'').toLowerCase();
+  if(m.includes('gemini-3')){
+    if(m.includes('3.7')||m.includes('3.8'))return {thinkingLevel:'LOW'};
+    return {thinkingLevel:'MINIMAL'};
+  }
+  return null;
+}
+
+async function callGemini(model,bodyObj,timeoutMs=5500){
+  const k=keyEl.value.trim();
+  if(!k)throw new Error('未設定 API，請按左上角「⚙️ API」匯入 JSON');
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+  try{
+    if(modeEl.value==='sa'){
+      const {token,project}=await getAccessToken(k);
+      const reg=regEl.value||'global';
+      const host=reg==='global'?'aiplatform.googleapis.com':`${reg}-aiplatform.googleapis.com`;
+      const url=`https://${host}/v1/projects/${project}/locations/${reg}/publishers/google/models/${model}:generateContent`;
+      let r=await fetch(url,{
+        method:'POST',signal:ctrl.signal,
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body:JSON.stringify(bodyObj)
+      });
+      let j=await r.json();
+      if(!r.ok&&r.status===404&&reg!=='global'){
+        const gUrl=`https://aiplatform.googleapis.com/v1/projects/${project}/locations/global/publishers/google/models/${model}:generateContent`;
+        r=await fetch(gUrl,{
+          method:'POST',signal:ctrl.signal,
+          headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+          body:JSON.stringify(bodyObj)
+        });
+        j=await r.json();
+      }
+      if(!r.ok)throw new Error(r.status+' | '+model+' | '+(j.error&&j.error.message||''));
+      return j;
+    }
+    const url=modeEl.value==='vertex'
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const r=await fetch(url,{
+      method:'POST',signal:ctrl.signal,
+      headers:{'Content-Type':'application/json','x-goog-api-key':k},
+      body:JSON.stringify(bodyObj)
+    });
+    const j=await r.json();
+    if(!r.ok)throw new Error(r.status+' | '+model+' | '+(j.error&&j.error.message||''));
+    return j;
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
+/* --- 新版 Google Translate（優先 Cloud Translation v3 粵語專用模型，自動兜底 Web NMT） --- */
+async function translateWithNewGoogle(zhText){
+  const k=keyEl.value.trim();
+
+  // 1. 若有服務帳戶 JSON，優先呼叫官方 Google Cloud Translation API v3（支援 yue 粵語神經網絡模型）
+  if(k&&modeEl.value==='sa'){
+    try{
+      const {token,project}=await getAccessToken(k);
+      const url=`https://translation.googleapis.com/v3/projects/${project}/locations/global:translateText`;
+      const r=await fetch(url,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body:JSON.stringify({
+          contents:[zhText],
+          mimeType:'text/plain',
+          sourceLanguageCode:'yue',
+          targetLanguageCode:'en'
+        })
+      });
+      if(r.ok){
+        const j=await r.json();
+        const tr=j.translations&&j.translations[0]&&j.translations[0].translatedText;
+        if(tr)return {text:tr.trim(),src:'Google Cloud v3'};
+      }
+    }catch(_){}
+  }
+
+  // 2. 若用 Cloud Key，嘗試 Cloud Translation v2 (yue -> en)
+  if(k&&modeEl.value==='vertex'){
+    try{
+      const url=`https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(k)}`;
+      const r=await fetch(url,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({q:zhText,source:'yue',target:'en',format:'text'})
+      });
+      if(r.ok){
+        const j=await r.json();
+        const tr=j.data&&j.data.translations&&j.data.translations[0]&&j.data.translations[0].translatedText;
+        if(tr)return {text:tr.trim(),src:'Google Translate v2'};
+      }
+    }catch(_){}
+  }
+
+  // 3. 新版 Google Chrome 翻譯接口 (dict-chrome-ex, sl=yue)
+  try{
+    const url=`https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=yue&tl=en&q=${encodeURIComponent(zhText)}`;
+    const r=await fetch(url);
+    if(r.ok){
+      const d=await r.json();
+      const tr=Array.isArray(d)?(Array.isArray(d[0])?d[0][0]:d[0]):'';
+      if(tr&&typeof tr==='string')return {text:tr.trim(),src:'Google Translate (粵)'};
+    }
+  }catch(_){}
+
+  // 4. 標準 Google Translate 兜底 (sl=yue)
+  const url=`https://translate.googleapis.com/translate_a/single?client=gtx&sl=yue&tl=en&dt=t&q=${encodeURIComponent(zhText)}`;
+  const r=await fetch(url);
+  if(!r.ok)throw new Error('Google 翻譯連線錯誤 '+r.status);
+  const d=await r.json();
+  const tr=(d[0]||[]).map(x=>x&&x[0]||'').join('').trim();
+  return {text:tr,src:'Google Translate'};
+}
+
+$('testApi').onclick=async()=>{
+  const m=mod1El.value.trim()||'gemini-3.5-flash-lite';
+  try{
+    const cfg={maxOutputTokens:16};const tc=getThinkingConfig(m);if(tc)cfg.thinkingConfig=tc;
+    const t0=performance.now();
+    await callGemini(m,{contents:[{role:'user',parts:[{text:'OK'}]}],generationConfig:cfg},5500);
+    const gt=await translateWithNewGoogle('唔該晒，陣間見');
+    showMsg('T',`✅ ${m} 正常（${Math.round(performance.now()-t0)}ms）＋ ${gt.src} 正常`,true);
+  }catch(e){
+    showMsg('T',`❌ 測試失敗：${e.message}`,false);
+  }
+};
+
+/* --- 4 秒雙語一齊錄音 + 防凍結心跳 --- */
+const WINDOW_SEC = 4.0;
+const SIL_END    = 0.62;
+const MAX_SEG    = 15.0;
+const MIN_VOICE  = 0.18;
+
+let ctx=null, proc=null, micStream=null, micSrc=null, micMute=null, wakeLock=null;
+let restarting=false, engineStarted=false, lastHeartbeat=0;
+let ttsBusy=false, ttsTimer=null;
+let floor=0.004, cycleNum=1, cycleElapsed=0;
+let hasVoice=false, loudStreak=0, chunks=[], preRoll=[], voicedDur=0, silentDur=0, segDur=0, tailSilent=0;
+let
